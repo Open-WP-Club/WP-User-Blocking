@@ -1,50 +1,49 @@
 <?php
+if (!defined('ABSPATH')) {
+  exit;
+}
+
 class User_Blocking
 {
   public function run()
   {
     add_action('init', array($this, 'init'));
-    add_action('wp_enqueue_scripts', array($this, 'enqueue_styles'));
     add_action('wp', array($this, 'block_users'));
   }
 
   public function init()
   {
-    $this->add_blocked_role();
-  }
-
-  public function enqueue_styles()
-  {
-    wp_enqueue_style('wp-user-blocking', plugins_url('assets/css/wp-user-blocking.css', dirname(__FILE__)));
+    if (!get_role('blocked')) {
+      $this->add_blocked_role();
+    }
   }
 
   public function block_users()
   {
-    if (is_debug_mode()) {
+    if (wpub_is_debug_mode()) {
       return;
     }
 
     $user = wp_get_current_user();
-    $user_email = $user->user_email;
-    $user_ip = $_SERVER['REMOTE_ADDR'];
-    $blocked_emails = get_blocked_emails();
-    $blocked_ips = get_blocked_ips();
-    $block_admins = get_option('wp_user_blocking_block_admins') == 1;
-    $is_admin = in_array('administrator', $user->roles);
-
-    if ((in_array($user_email, $blocked_emails) || in_array($user_ip, $blocked_ips)) && ($block_admins || !$is_admin)) {
-      if (is_debug_mode() && is_admin()) {
-        return;
-      }
-
-      if (!in_array('blocked', $user->roles)) {
-        $user->set_role('');
-        $user->add_role('blocked');
-      }
-
-      $this->display_block_page();
-      exit;
+    $user_ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
+    $is_admin = in_array('administrator', $user->roles, true);
+    if ($is_admin && get_option('wp_user_blocking_block_admins') != 1) {
+      return;
     }
+
+    $email_blocked = $user->ID && wpub_is_email_blocked($user->user_email);
+    $ip_blocked = $user_ip !== '' && in_array($user_ip, wpub_get_blocked_ips(), true);
+    if (!$email_blocked && !$ip_blocked) {
+      return;
+    }
+
+    // Only a blocked email changes the account. An IP is shared by everyone
+    // behind it, so it only keeps the visitor out.
+    if ($email_blocked) {
+      wpub_apply_blocked_role($user);
+    }
+
+    $this->display_block_page();
   }
 
   private function display_block_page()
@@ -52,6 +51,8 @@ class User_Blocking
     $message = get_option('wp_user_blocking_message');
     $button_email = get_option('wp_user_blocking_button_email');
 
+    status_header(403);
+    nocache_headers();
     include plugin_dir_path(__FILE__) . '../templates/blocked-page.php';
     exit;
   }

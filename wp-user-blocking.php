@@ -3,9 +3,11 @@
 /**
  * Plugin Name: WP User Blocking
  * Tested up to: 7.1.4
- * Plugin URI: https://openwpclub.com
+ * Plugin URI: https://github.com/Open-WP-Club/WP-User-Blocking
  * Description: A plugin to block users from entering the website with customizable message
- * Version: 1.1.0
+ * Version: 1.2.0
+ * Text Domain: wp-user-blocking
+ * License: GPL-2.0-or-later
  * Author: OpenWPclub.com
  * Author URI: https://openwpclub.com
  */

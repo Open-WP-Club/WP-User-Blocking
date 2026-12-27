@@ -36,15 +36,17 @@ WP User Blocking is a WordPress plugin that allows administrators to restrict ac
 
 1. **Block Message**: Customize the message displayed to blocked users.
 2. **Blocked Emails**: Enter email addresses to block, one per line.
-3. **Blocked IPs**: Enter IP addresses to block, one per line.
+3. **Blocked IPs**: Enter IP addresses to block, one per line. Visitors from these IPs see the block page, but no account is changed: an IP is often shared.
 4. **Button Email**: Set an email address for the "Contact Us" button on the block page.
-5. **Debug Mode**: Enable to allow access to wp-admin for testing.
+5. **Debug Mode**: Turns blocking off, for testing.
 6. **Block Admins**: Enable to block users with administrator roles.
 
 ### Blocking/Unblocking Individual Users
 
 1. Go to the Users page in the WordPress admin.
 2. Hover over a user and click "Block User" or "Unblock User".
+
+Blocking gives the user the Blocked role and keeps their roles; unblocking gives them back. You cannot block yourself, and administrators only when Block Admins is on.
 
 ### Bulk Blocking/Unblocking Users
 

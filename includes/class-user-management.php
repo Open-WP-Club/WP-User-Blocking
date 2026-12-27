@@ -1,4 +1,8 @@
 <?php
+if (!defined('ABSPATH')) {
+  exit;
+}
+
 class User_Management
 {
   public static function init()
@@ -13,14 +17,14 @@ class User_Management
 
   public static function add_user_row_action($actions, $user_object)
   {
-    if (current_user_can('manage_options')) {
+    if (current_user_can('manage_options') && $user_object->ID !== get_current_user_id()) {
       $is_blocked = in_array('blocked', $user_object->roles);
       if ($is_blocked) {
         $unblock_link = wp_nonce_url(admin_url("users.php?action=unblock_user&user_id={$user_object->ID}"), 'unblock_user_' . $user_object->ID);
-        $actions['unblock_user'] = "<a href='{$unblock_link}' class='unblock_user'>Unblock User</a>";
+        $actions['unblock_user'] = '<a href="' . esc_url($unblock_link) . '" class="unblock_user">' . esc_html__('Unblock User', 'wp-user-blocking') . '</a>';
       } else {
         $block_link = wp_nonce_url(admin_url("users.php?action=block_user&user_id={$user_object->ID}"), 'block_user_' . $user_object->ID);
-        $actions['block_user'] = "<a href='{$block_link}' class='block_user'>Block User</a>";
+        $actions['block_user'] = '<a href="' . esc_url($block_link) . '" class="block_user">' . esc_html__('Block User', 'wp-user-blocking') . '</a>';
       }
     }
     return $actions;
@@ -29,32 +33,32 @@ class User_Management
   public static function block_user_action()
   {
     if (!current_user_can('manage_options')) {
-      wp_die(__('You do not have sufficient permissions to access this page.'));
+      wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'wp-user-blocking'));
     }
 
     $user_id = isset($_GET['user_id']) ? intval($_GET['user_id']) : 0;
-    if ($user_id && wp_verify_nonce($_GET['_wpnonce'], 'block_user_' . $user_id)) {
-      block_user($user_id);
-      wp_redirect(admin_url('users.php?blocked=1'));
+    $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+    if ($user_id && wp_verify_nonce($nonce, 'block_user_' . $user_id) && wpub_block_user($user_id)) {
+      wp_safe_redirect(admin_url('users.php?blocked=1'));
       exit;
     }
-    wp_redirect(admin_url('users.php?blocked=0'));
+    wp_safe_redirect(admin_url('users.php?blocked=0'));
     exit;
   }
 
   public static function unblock_user_action()
   {
     if (!current_user_can('manage_options')) {
-      wp_die(__('You do not have sufficient permissions to access this page.'));
+      wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'wp-user-blocking'));
     }
 
     $user_id = isset($_GET['user_id']) ? intval($_GET['user_id']) : 0;
-    if ($user_id && wp_verify_nonce($_GET['_wpnonce'], 'unblock_user_' . $user_id)) {
-      unblock_user($user_id);
-      wp_redirect(admin_url('users.php?unblocked=1'));
+    $nonce = isset($_GET['_wpnonce']) ? sanitize_text_field(wp_unslash($_GET['_wpnonce'])) : '';
+    if ($user_id && wp_verify_nonce($nonce, 'unblock_user_' . $user_id) && wpub_unblock_user($user_id)) {
+      wp_safe_redirect(admin_url('users.php?unblocked=1'));
       exit;
     }
-    wp_redirect(admin_url('users.php?unblocked=0'));
+    wp_safe_redirect(admin_url('users.php?unblocked=0'));
     exit;
   }
 
@@ -70,7 +74,7 @@ class User_Management
     if ($doaction === 'block_users') {
       $blocked = 0;
       foreach ($user_ids as $user_id) {
-        if (block_user($user_id)) {
+        if (wpub_block_user($user_id)) {
           $blocked++;
         }
       }
@@ -78,7 +82,7 @@ class User_Management
     } elseif ($doaction === 'unblock_users') {
       $unblocked = 0;
       foreach ($user_ids as $user_id) {
-        if (unblock_user($user_id)) {
+        if (wpub_unblock_user($user_id)) {
           $unblocked++;
         }
       }

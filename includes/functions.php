@@ -1,5 +1,12 @@
 <?php
-function is_debug_mode()
+if (!defined('ABSPATH')) {
+  exit;
+}
+
+/** User meta that keeps a blocked user's roles, to give them back on unblock. */
+const WPUB_SAVED_ROLES_META = '_wp_user_blocking_roles';
+
+function wpub_is_debug_mode()
 {
   if (defined('WP_USER_BLOCKING_DEBUG') && WP_USER_BLOCKING_DEBUG) {
     return true;
@@ -7,100 +14,122 @@ function is_debug_mode()
   return get_option('wp_user_blocking_debug_mode') == 1;
 }
 
-function get_blocked_emails()
+/** @return string[] lower-case blocked emails */
+function wpub_get_blocked_emails()
 {
-  $blocked_emails = get_option('wp_user_blocking_emails', '');
-  $emails = explode("\n", $blocked_emails);
-  return array_map('trim', array_filter($emails));
+  $emails = explode("\n", (string) get_option('wp_user_blocking_emails', ''));
+  return array_values(array_filter(array_map(function ($email) {
+    return strtolower(trim($email));
+  }, $emails)));
 }
 
-function get_blocked_ips()
+/** @return string[] */
+function wpub_get_blocked_ips()
 {
-  $blocked_ips = get_option('wp_user_blocking_ips', '');
-  $ips = explode("\n", $blocked_ips);
-  return array_map('trim', array_filter($ips));
+  $ips = explode("\n", (string) get_option('wp_user_blocking_ips', ''));
+  return array_values(array_filter(array_map('trim', $ips)));
 }
 
-function block_user($user_id)
+function wpub_save_blocked_emails(array $emails)
+{
+  update_option('wp_user_blocking_emails', implode("\n", array_unique(array_filter($emails))));
+}
+
+function wpub_is_email_blocked($email)
+{
+  return $email !== '' && in_array(strtolower($email), wpub_get_blocked_emails(), true);
+}
+
+/**
+ * Whether a user may be given the blocked role: never the user doing it,
+ * and administrators only when "Block Admins" is on.
+ */
+function wpub_can_block($user)
+{
+  if (!$user || !$user->ID || $user->ID === get_current_user_id()) {
+    return false;
+  }
+  if (in_array('administrator', (array) $user->roles, true) && get_option('wp_user_blocking_block_admins') != 1) {
+    return false;
+  }
+  return true;
+}
+
+/** Give a user the blocked role, keeping their roles to give back later. */
+function wpub_apply_blocked_role($user)
+{
+  if (in_array('blocked', (array) $user->roles, true)) {
+    return;
+  }
+  update_user_meta($user->ID, WPUB_SAVED_ROLES_META, array_values((array) $user->roles));
+  $user->set_role('blocked');
+}
+
+function wpub_block_user($user_id)
 {
   $user = get_userdata($user_id);
-  if ($user) {
-    $blocked_emails = get_blocked_emails();
-    if (!in_array($user->user_email, $blocked_emails)) {
-      $blocked_emails[] = $user->user_email;
-      $blocked_emails_string = implode("\n", array_filter($blocked_emails));
-      update_option('wp_user_blocking_emails', trim($blocked_emails_string));
-
-      // Remove all existing roles and capabilities
-      $user->set_role('');
-
-      // Assign the 'blocked' role
-      $user->add_role('blocked');
-
-      return true;
-    }
+  if (!wpub_can_block($user)) {
+    return false;
   }
-  return false;
+
+  $emails = wpub_get_blocked_emails();
+  $emails[] = strtolower($user->user_email);
+  wpub_save_blocked_emails($emails);
+  wpub_apply_blocked_role($user);
+  return true;
 }
 
-function unblock_user($user_id)
+function wpub_unblock_user($user_id)
 {
   $user = get_userdata($user_id);
-  if ($user) {
-    // Remove the 'blocked' role
-    $user->remove_role('blocked');
-
-    // Assign the default role (usually 'subscriber')
-    $user->set_role(get_option('default_role', 'subscriber'));
-
-    // Remove the email from the blocked list
-    $blocked_emails = get_blocked_emails();
-    $blocked_emails = array_diff($blocked_emails, array($user->user_email));
-    $blocked_emails_string = implode("\n", $blocked_emails);
-    update_option('wp_user_blocking_emails', trim($blocked_emails_string));
-
-    return true;
+  if (!$user) {
+    return false;
   }
-  return false;
+
+  $saved = get_user_meta($user->ID, WPUB_SAVED_ROLES_META, true);
+  $roles = is_array($saved) && $saved ? $saved : array(get_option('default_role', 'subscriber'));
+  $user->set_role(array_shift($roles));
+  foreach ($roles as $role) {
+    $user->add_role($role);
+  }
+  delete_user_meta($user->ID, WPUB_SAVED_ROLES_META);
+
+  wpub_save_blocked_emails(array_diff(wpub_get_blocked_emails(), array(strtolower($user->user_email))));
+  return true;
 }
 
-function block_users_by_email($emails)
+function wpub_block_users_by_email($emails)
 {
-  $users = get_users();
-  foreach ($users as $user) {
-    if (in_array($user->user_email, $emails)) {
-      $user->set_role('');
-      $user->add_role('blocked');
+  foreach (get_users(array('search_columns' => array('user_email'))) as $user) {
+    if (in_array(strtolower($user->user_email), $emails, true) && wpub_can_block($user)) {
+      wpub_apply_blocked_role($user);
     }
   }
 }
 
-function add_debug_info()
+function wpub_add_debug_info()
 {
   if (!current_user_can('manage_options') || !WP_DEBUG) {
     return;
   }
 
   $user = wp_get_current_user();
-  $user_email = $user->user_email;
-  $user_ip = $_SERVER['REMOTE_ADDR'];
-  $blocked_emails = get_blocked_emails();
-  $blocked_ips = get_blocked_ips();
+  $user_ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';
   $block_admins = get_option('wp_user_blocking_block_admins') == 1;
-  $is_admin = in_array('administrator', $user->roles);
+  $is_admin = in_array('administrator', $user->roles, true);
 
   echo "<!-- WP User Blocking Debug:\n";
-  echo "Current user email: " . esc_html($user_email) . "\n";
+  echo "Current user email: " . esc_html($user->user_email) . "\n";
   echo "Current user IP: " . esc_html($user_ip) . "\n";
-  echo "Blocked emails: " . esc_html(implode(', ', $blocked_emails)) . "\n";
-  echo "Blocked IPs: " . esc_html(implode(', ', $blocked_ips)) . "\n";
-  echo "User should be blocked (email): " . (in_array($user_email, $blocked_emails) ? 'Yes' : 'No') . "\n";
-  echo "User should be blocked (IP): " . (in_array($user_ip, $blocked_ips) ? 'Yes' : 'No') . "\n";
+  echo "Blocked emails: " . esc_html(implode(', ', wpub_get_blocked_emails())) . "\n";
+  echo "Blocked IPs: " . esc_html(implode(', ', wpub_get_blocked_ips())) . "\n";
+  echo "User should be blocked (email): " . (wpub_is_email_blocked($user->user_email) ? 'Yes' : 'No') . "\n";
+  echo "User should be blocked (IP): " . (in_array($user_ip, wpub_get_blocked_ips(), true) ? 'Yes' : 'No') . "\n";
   echo "User is admin: " . ($is_admin ? 'Yes' : 'No') . "\n";
   echo "Block admins setting: " . ($block_admins ? 'ON' : 'OFF') . "\n";
-  echo "Debug mode: " . (is_debug_mode() ? 'ON' : 'OFF') . "\n";
+  echo "Debug mode: " . (wpub_is_debug_mode() ? 'ON' : 'OFF') . "\n";
   echo "-->";
 }
 
 // Add the debug info to the footer
-add_action('wp_footer', 'add_debug_info');
+add_action('wp_footer', 'wpub_add_debug_info');

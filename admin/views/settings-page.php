@@ -31,7 +31,7 @@ if (!defined('ABSPATH')) {
       </tr>
       <tr valign="top">
         <th scope="row">Debug Mode</th>
-        <td><input type="checkbox" name="wp_user_blocking_debug_mode" value="1" <?php checked(1, is_debug_mode(), true); ?> /> (Allows access to wp-admin)</td>
+        <td><input type="checkbox" name="wp_user_blocking_debug_mode" value="1" <?php checked(1, wpub_is_debug_mode(), true); ?> /> (Turns blocking off, for testing)</td>
       </tr>
       <tr valign="top">
         <th scope="row">Block Admins</th>
@@ -43,10 +43,12 @@ if (!defined('ABSPATH')) {
   <h2>Export/Import Emails</h2>
   <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
     <input type="hidden" name="action" value="export_blocked_emails">
+    <?php wp_nonce_field('wp_user_blocking_export'); ?>
     <?php submit_button('Export Blocked Emails', 'secondary'); ?>
   </form>
   <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" enctype="multipart/form-data">
     <input type="hidden" name="action" value="import_blocked_emails">
+    <?php wp_nonce_field('wp_user_blocking_import'); ?>
     <input type="file" name="blocked_emails_file" accept=".csv">
     <?php submit_button('Import Blocked Emails', 'secondary'); ?>
   </form>
