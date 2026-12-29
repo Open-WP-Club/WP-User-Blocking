@@ -16,7 +16,7 @@ if (!defined('ABSPATH')) {
   <meta name="robots" content="noindex">
   <title><?php echo esc_html(get_bloginfo('name')); ?></title>
   <?php
-  wp_enqueue_style('wp-user-blocking', plugins_url('assets/css/wp-user-blocking.css', __DIR__), array(), '1.2.0');
+  wp_enqueue_style('wp-user-blocking', plugins_url('assets/css/wp-user-blocking.css', __DIR__), array(), '1.3.0');
   wp_print_styles('wp-user-blocking');
   ?>
 </head>

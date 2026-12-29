@@ -5,7 +5,7 @@
  * Tested up to: 7.1.4
  * Plugin URI: https://github.com/Open-WP-Club/WP-User-Blocking
  * Description: A plugin to block users from entering the website with customizable message
- * Version: 1.2.0
+ * Version: 1.3.0
  * Text Domain: wp-user-blocking
  * License: GPL-2.0-or-later
  * Author: OpenWPclub.com
