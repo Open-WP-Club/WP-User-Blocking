@@ -34,6 +34,15 @@ class User_Blocking_Admin
     register_setting('wp_user_blocking_options', 'wp_user_blocking_button_email', array('sanitize_callback' => 'sanitize_email'));
     register_setting('wp_user_blocking_options', 'wp_user_blocking_debug_mode');
     register_setting('wp_user_blocking_options', 'wp_user_blocking_block_admins');
+    register_setting(
+      'wp_user_blocking_options',
+      'wp_user_blocking_keep_data',
+      array(
+        'type'              => 'string',
+        'default'           => 'no',
+        'sanitize_callback' => static fn( $value ) => 'yes' === $value ? 'yes' : 'no',
+      )
+    );
   }
 
   public function settings_page()

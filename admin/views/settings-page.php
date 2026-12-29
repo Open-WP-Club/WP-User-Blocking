@@ -37,6 +37,16 @@ if (!defined('ABSPATH')) {
         <th scope="row">Block Admins</th>
         <td><input type="checkbox" name="wp_user_blocking_block_admins" value="1" <?php checked(1, get_option('wp_user_blocking_block_admins'), true); ?> /> (Enable blocking for admin users)</td>
       </tr>
+      <tr>
+        <th scope="row"><?php esc_html_e( 'Uninstall', 'wp-user-blocking' ); ?></th>
+        <td>
+          <label>
+            <input type="checkbox" name="wp_user_blocking_keep_data" value="yes" <?php checked( 'yes', get_option( 'wp_user_blocking_keep_data' ) ); ?> />
+            <?php esc_html_e( 'Keep data when the plugin is deleted', 'wp-user-blocking' ); ?>
+          </label>
+          <p class="description"><?php esc_html_e( 'When unticked, deleting the plugin from the Plugins screen also removes its settings and data.', 'wp-user-blocking' ); ?></p>
+        </td>
+      </tr>
     </table>
     <?php submit_button(); ?>
   </form>
