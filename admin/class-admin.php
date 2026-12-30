@@ -86,14 +86,20 @@ class User_Blocking_Admin {
 		}
 		check_admin_referer( 'wp_user_blocking_import' );
 
-		if ( isset( $_FILES['blocked_emails_file'] ) && $_FILES['blocked_emails_file']['error'] == UPLOAD_ERR_OK ) {
-			$file = $_FILES['blocked_emails_file'];
+		if ( isset( $_FILES['blocked_emails_file']['error'], $_FILES['blocked_emails_file']['name'], $_FILES['blocked_emails_file']['tmp_name'] ) && UPLOAD_ERR_OK === $_FILES['blocked_emails_file']['error'] ) {
+			$file_name = sanitize_file_name( wp_unslash( $_FILES['blocked_emails_file']['name'] ) );
+			// A temporary path set by PHP; is_uploaded_file() rejects anything else.
+			$tmp_name = sanitize_text_field( $_FILES['blocked_emails_file']['tmp_name'] );
 
-			if ( pathinfo( $file['name'], PATHINFO_EXTENSION ) != 'csv' ) {
+			if ( strtolower( pathinfo( $file_name, PATHINFO_EXTENSION ) ) !== 'csv' ) {
 				wp_die( 'Please upload a CSV file.' );
 			}
 
-			$file_handle = fopen( $file['tmp_name'], 'r' );
+			if ( ! is_uploaded_file( $tmp_name ) ) {
+				wp_die( 'There was an error uploading the file. Please try again.' );
+			}
+
+			$file_handle = fopen( $tmp_name, 'r' );
 			if ( $file_handle === false ) {
 				wp_die( 'Unable to open the uploaded file.' );
 			}
@@ -128,30 +134,34 @@ class User_Blocking_Admin {
 	}
 
 	public function admin_notices() {
+		// These query args come from this plugin's own redirects and only pick
+		// which notice to show, so no nonce is needed.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( isset( $_GET['blocked'] ) ) {
-			if ( $_GET['blocked'] == 1 ) {
+			$blocked = absint( $_GET['blocked'] );
+			if ( 1 === $blocked ) {
 				echo '<div class="notice notice-success is-dismissible"><p>User has been blocked successfully.</p></div>';
-			} elseif ( $_GET['blocked'] == 0 ) {
+			} elseif ( 0 === $blocked ) {
 				echo '<div class="notice notice-error is-dismissible"><p>Failed to block user. Please try again.</p></div>';
 			} else {
-				$blocked = absint( $_GET['blocked'] );
 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $blocked ) . ' user(s) have been blocked successfully.</p></div>';
 			}
 		}
 
 		if ( isset( $_GET['unblocked'] ) ) {
-			if ( $_GET['unblocked'] == 1 ) {
+			$unblocked = absint( $_GET['unblocked'] );
+			if ( 1 === $unblocked ) {
 				echo '<div class="notice notice-success is-dismissible"><p>User has been unblocked successfully.</p></div>';
-			} elseif ( $_GET['unblocked'] == 0 ) {
+			} elseif ( 0 === $unblocked ) {
 				echo '<div class="notice notice-error is-dismissible"><p>Failed to unblock user. Please try again.</p></div>';
 			} else {
-				$unblocked = absint( $_GET['unblocked'] );
 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $unblocked ) . ' user(s) have been unblocked successfully.</p></div>';
 			}
 		}
 
-		if ( isset( $_GET['import'] ) && $_GET['import'] == 'success' ) {
+		if ( isset( $_GET['import'] ) && 'success' === $_GET['import'] ) {
 			echo '<div class="notice notice-success is-dismissible"><p>Blocked emails have been imported successfully and associated users have been blocked.</p></div>';
 		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 	}
 }
