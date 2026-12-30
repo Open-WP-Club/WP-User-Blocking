@@ -20,6 +20,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+define( 'WP_USER_BLOCKING_VERSION', '1.3.0' );
+
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-user-blocking.php';
 require_once plugin_dir_path( __FILE__ ) . 'admin/class-admin.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-user-management.php';
