@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<ruleset name="wp-user-blocking">
+	<description>Coding standard for wp-user-blocking: the shared Open WP Club rules.</description>
+
+	<file>wp-user-blocking.php</file>
+	<file>uninstall.php</file>
+	<file>includes</file>
+	<file>templates</file>
+	<file>admin</file>
+
+	<rule ref="OpenWPClub"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="wp-user-blocking"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="wp_user_blocking"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>
